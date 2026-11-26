@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ប្រព័ន្ធចែករំលែកឯកសារបង្រៀន | Document Portal</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body {
+      font-family: "Inter", "Khmer OS Battambang", "Noto Sans Khmer", system-ui, -apple-system, sans-serif;
+    }
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="folder-open" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">បណ្ណាល័យឯកសារបង្រៀន</h1>
+          <p class="text-xs sm:text-sm text-slate-500">សន្លឹកកិច្ចការ Colab • ស្លាយ • កិច្ចតែងការ • សៀវភៅសិក្សាគោល</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="totalBadge" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100">
+          <i data-lucide="files" class="w-3.5 h-3.5"></i>
+          <span id="totalCountText">0 ឯកសារ</span>
+        </span>
+        <button id="refreshBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 active:scale-[0.98] transition">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          <span>ផ្ទុកឡើងវិញ</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Search & Controls Bar -->
+    <section class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+      <div class="flex flex-col md:flex-row gap-3">
+        <!-- Search Input -->
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="ស្វែងរកតាមឈ្មោះឯកសារ ប្រភេទឯកសារ ឬ Folder..."
+            class="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm transition"
+          />
+          <button id="clearSearchBtn" type="button" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600" aria-label="សម្អាតការស្វែងរក">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Sort & View Controls -->
+        <div class="flex items-center gap-2">
+          <select id="sortSelect" class="px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="newest">ថ្មីបំផុតមុន</option>
+            <option value="title_asc">ឈ្មោះ (A-Z)</option>
+            <option value="type">តាមប្រភេទឯកសារ</option>
+          </select>
+
+          <div class="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
+            <button id="gridViewBtn" type="button" class="p-1.5 rounded-lg bg-white text-blue-600 shadow-sm transition" aria-label="បង្ហាញជា Card">
+              <i data-lucide="layout-grid" class="w-4 h-4"></i>
+            </button>
+            <button id="listViewBtn" type="button" class="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 transition" aria-label="បង្ហាញជាតារាង">
+              <i data-lucide="list" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Category Filter Pills -->
+      <div id="categoryFilters" class="flex flex-wrap items-center gap-2 pt-1">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- Status / Error / Loading -->
+    <div id="loadingState" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 animate-pulse space-y-3">
+        <div class="h-4 bg-slate-200 rounded w-1/3"></div>
+        <div class="h-5 bg-slate-200 rounded w-4/5"></div>
+        <div class="h-4 bg-slate-100 rounded w-1/2"></div>
+        <div class="pt-3 flex gap-2">
+          <div class="h-9 bg-slate-200 rounded-lg flex-1"></div>
+          <div class="h-9 bg-slate-200 rounded-lg flex-1"></div>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 animate-pulse space-y-3 hidden sm:block">
+        <div class="h-4 bg-slate-200 rounded w-1/3"></div>
+        <div class="h-5 bg-slate-200 rounded w-4/5"></div>
+        <div class="h-4 bg-slate-100 rounded w-1/2"></div>
+        <div class="pt-3 flex gap-2">
+          <div class="h-9 bg-slate-200 rounded-lg flex-1"></div>
+          <div class="h-9 bg-slate-200 rounded-lg flex-1"></div>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 animate-pulse space-y-3 hidden lg:block">
+        <div class="h-4 bg-slate-200 rounded w-1/3"></div>
+        <div class="h-5 bg-slate-200 rounded w-4/5"></div>
+        <div class="h-4 bg-slate-100 rounded w-1/2"></div>
+        <div class="pt-3 flex gap-2">
+          <div class="h-9 bg-slate-200 rounded-lg flex-1"></div>
+          <div class="h-9 bg-slate-200 rounded-lg flex-1"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="errorState" class="hidden bg-red-50 border border-red-200 text-red-800 rounded-2xl p-6 text-center space-y-3">
+      <div class="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto">
+        <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+      </div>
+      <h2 class="text-base font-semibold">មិនអាចទាញទិន្នន័យពី Google Sheet បានទេ</h2>
+      <p id="errorMessage" class="text-sm text-red-600 max-w-lg mx-auto"></p>
+      <button id="retryBtn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition">
+        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+        <span>ព្យាយាមម្តងទៀត</span>
+      </button>
+    </div>
+
+    <div id="emptyState" class="hidden bg-white border border-slate-200 rounded-2xl p-10 text-center space-y-2">
+      <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+        <i data-lucide="file-search" class="w-6 h-6"></i>
+      </div>
+      <h2 class="text-base font-semibold text-slate-800">មិនមានឯកសារត្រូវនឹងការស្វែងរកទេ</h2>
+      <p class="text-sm text-slate-500">សូមសាកល្បងពាក្យគន្លឹះផ្សេង ឬជ្រើសរើសប្រភេទ "ទាំងអស់"។</p>
+    </div>
+
+    <!-- Documents Container -->
+    <section id="docsContainer" class="hidden"></section>
+  </main>
+
+  <!-- Preview Modal -->
+  <div id="previewModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden border border-slate-200">
+      <div class="px-4 sm:px-6 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+        <div class="min-w-0">
+          <h3 id="modalTitle" class="text-sm sm:text-base font-semibold text-slate-900 truncate">មើលឯកសារ</h3>
+          <p id="modalMeta" class="text-xs text-slate-500 truncate"></p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <a id="modalColabLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500 text-white hover:bg-amber-600 transition">
+            <i data-lucide="terminal" class="w-3.5 h-3.5"></i>
+            <span>Colab</span>
+          </a>
+          <a id="modalDownloadLink" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-blue-600 text-white hover:bg-blue-700 transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">ទាញយក</span>
+          </a>
+          <a id="modalExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">
+            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">បើកផ្ទាំងថ្មី</span>
+          </a>
+          <button id="closeModalBtn" type="button" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 hover:text-slate-800 transition" aria-label="បិទ">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+      <div class="flex-1 bg-slate-100 relative">
+        <iframe id="previewFrame" src="about:blank" class="w-full h-full border-0" allow="autoplay"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 py-4 mt-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-xs text-slate-500">
+      ប្រព័ន្ធគ្រប់គ្រង និងចែករំលែកឯកសារសាធារណៈ • Powered by Google Drive, Google Sheets & Apps Script
+    </div>
+  </footer>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxAzchEbWZS0U3oeA0iDopyF7W9e6_7qxueRrcQgbg1CK0lBPzvmoy5-PSsU_ng93h4/exec';
+
+    const DEFAULT_CATEGORIES = [
+      'សន្លឹកកិច្ចការGoogle_Colab',
+      'ស្លាយបង្រៀន',
+      'កិច្ចតែងការបង្រៀន២០២៧',
+      'សៀវភៅសិក្សាគោល'
+    ];
+
+    const state = {
+      allDocs: [],
+      filteredDocs: [],
+      activeCategory: 'ALL',
+      searchQuery: '',
+      sortBy: 'newest',
+      viewMode: 'grid'
+    };
+
+    const els = {
+      totalBadge: document.getElementById('totalBadge'),
+      totalCountText: document.getElementById('totalCountText'),
+      refreshBtn: document.getElementById('refreshBtn'),
+      searchInput: document.getElementById('searchInput'),
+      clearSearchBtn: document.getElementById('clearSearchBtn'),
+      sortSelect: document.getElementById('sortSelect'),
+      gridViewBtn: document.getElementById('gridViewBtn'),
+      listViewBtn: document.getElementById('listViewBtn'),
+      categoryFilters: document.getElementById('categoryFilters'),
+      loadingState: document.getElementById('loadingState'),
+      errorState: document.getElementById('errorState'),
+      errorMessage: document.getElementById('errorMessage'),
+      retryBtn: document.getElementById('retryBtn'),
+      emptyState: document.getElementById('emptyState'),
+      docsContainer: document.getElementById('docsContainer'),
+      previewModal: document.getElementById('previewModal'),
+      previewFrame: document.getElementById('previewFrame'),
+      modalTitle: document.getElementById('modalTitle'),
+      modalMeta: document.getElementById('modalMeta'),
+      modalColabLink: document.getElementById('modalColabLink'),
+      modalDownloadLink: document.getElementById('modalDownloadLink'),
+      modalExternalLink: document.getElementById('modalExternalLink'),
+      closeModalBtn: document.getElementById('closeModalBtn')
+    };
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getFileBadgeStyle(fileType) {
+      const t = String(fileType || '').toLowerCase();
+      if (t.includes('colab') || t.includes('ipynb')) {
+        return { bg: 'bg-amber-50 text-amber-700 border-amber-200', icon: 'code-2' };
+      }
+      if (t.includes('slide') || t.includes('pptx')) {
+        return { bg: 'bg-orange-50 text-orange-700 border-orange-200', icon: 'presentation' };
+      }
+      if (t.includes('pdf')) {
+        return { bg: 'bg-rose-50 text-rose-700 border-rose-200', icon: 'file-text' };
+      }
+      if (t.includes('doc')) {
+        return { bg: 'bg-blue-50 text-blue-700 border-blue-200', icon: 'file-text' };
+      }
+      if (t.includes('sheet') || t.includes('xls') || t.includes('csv')) {
+        return { bg: 'bg-emerald-50 text-emerald-700 border-emerald-200', icon: 'table' };
+      }
+      return { bg: 'bg-slate-100 text-slate-700 border-slate-200', icon: 'file' };
+    }
+
+    async function fetchDocuments() {
+      els.loadingState.classList.remove('hidden');
+      els.errorState.classList.add('hidden');
+      els.emptyState.classList.add('hidden');
+      els.docsContainer.classList.add('hidden');
+
+      try {
+        const res = await fetch(API_URL, { method: 'GET' });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const json = await res.json();
+        if (json.status === 'error') {
+          throw new Error(json.message || 'API Error');
+        }
+        state.allDocs = Array.isArray(json.data) ? json.data : [];
+        els.totalBadge.classList.remove('hidden');
+        renderCategoryFilters();
+        applyFiltersAndRender();
+      } catch (err) {
+        els.loadingState.classList.add('hidden');
+        els.errorMessage.textContent = err.message || 'សូមពិនិត្យការតភ្ជាប់ ឬការកំណត់ Web App ("Anyone")។';
+        els.errorState.classList.remove('hidden');
+      }
+    }
+
+    function renderCategoryFilters() {
+      const counts = { ALL: state.allDocs.length };
+      const categoriesSet = new Set(DEFAULT_CATEGORIES);
+
+      state.allDocs.forEach(doc => {
+        const cat = doc.Category || 'ផ្សេងៗ';
+        categoriesSet.add(cat);
+        counts[cat] = (counts[cat] || 0) + 1;
+      });
+
+      const categories = ['ALL', ...Array.from(categoriesSet)];
+      els.categoryFilters.innerHTML = categories.map(cat => {
+        const isActive = state.activeCategory === cat;
+        const label = cat === 'ALL' ? 'ទាំងអស់' : cat;
+        const count = counts[cat] || 0;
+        const activeClasses = isActive
+          ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50';
+
+        return `
+          <button
+            type="button"
+            data-category="${escapeHtml(cat)}"
+            class="cat-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border transition ${activeClasses}"
+          >
+            <span>${escapeHtml(label)}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[11px] ${isActive ? 'bg-blue-500 text-white' : 'bg-slate-100 text-slate-600'}">${count}</span>
+          </button>
+        `;
+      }).join('');
+
+      els.categoryFilters.querySelectorAll('.cat-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeCategory = btn.getAttribute('data-category');
+          renderCategoryFilters();
+          applyFiltersAndRender();
+        });
+      });
+    }
+
+    function applyFiltersAndRender() {
+      const q = state.searchQuery.trim().toLowerCase();
+
+      let list = state.allDocs.filter(doc => {
+        const matchCategory = state.activeCategory === 'ALL' || doc.Category === state.activeCategory;
+        if (!matchCategory) return false;
+        if (!q) return true;
+        const hay = `${doc.Title || ''} ${doc.Category || ''} ${doc.File_Type || ''}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      if (state.sortBy === 'newest') {
+        list.sort((a, b) => String(b.Last_Updated || '').localeCompare(String(a.Last_Updated || '')));
+      } else if (state.sortBy === 'title_asc') {
+        list.sort((a, b) => String(a.Title || '').localeCompare(String(b.Title || '')));
+      } else if (state.sortBy === 'type') {
+        list.sort((a, b) => String(a.File_Type || '').localeCompare(String(b.File_Type || '')));
+      }
+
+      state.filteredDocs = list;
+      els.totalCountText.textContent = `${list.length} ឯកសារ`;
+      els.loadingState.classList.add('hidden');
+
+      if (list.length === 0) {
+        els.docsContainer.classList.add('hidden');
+        els.emptyState.classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      els.emptyState.classList.add('hidden');
+      els.docsContainer.classList.remove('hidden');
+
+      if (state.viewMode === 'grid') {
+        renderGrid(list);
+      } else {
+        renderTable(list);
+      }
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderGrid(list) {
+      els.docsContainer.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4';
+      els.docsContainer.innerHTML = list.map((doc, idx) => {
+        const badge = getFileBadgeStyle(doc.File_Type);
+        const hasColab = Boolean(doc.Colab_URL && String(doc.Colab_URL).trim());
+
+        return `
+          <article class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between gap-4 hover:shadow-md hover:border-blue-200 transition">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border ${badge.bg}">
+                  <i data-lucide="${badge.icon}" class="w-3.5 h-3.5"></i>
+                  <span>${escapeHtml(doc.File_Type || 'File')}</span>
+                </span>
+                <span class="text-[11px] text-slate-400">${escapeHtml(doc.Last_Updated || '')}</span>
+              </div>
+
+              <h3 class="text-base font-semibold text-slate-900 line-clamp-2" title="${escapeHtml(doc.Title)}">
+                ${escapeHtml(doc.Title || 'គ្មានចំណងជើង')}
+              </h3>
+
+              <div class="inline-flex items-center gap-1.5 text-xs text-slate-500 bg-slate-50 px-2.5 py-1 rounded-md border border-slate-100">
+                <i data-lucide="folder" class="w-3.5 h-3.5 text-slate-400"></i>
+                <span class="truncate">${escapeHtml(doc.Category || '')}</span>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 flex flex-wrap gap-2">
+              <button
+                type="button"
+                data-idx="${idx}"
+                class="preview-btn flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition"
+              >
+                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                <span>មើល</span>
+              </button>
+
+              <a
+                href="${escapeHtml(doc.Download_URL || '#')}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-blue-600 text-white hover:bg-blue-700 transition"
+              >
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>ទាញយក</span>
+              </a>
+
+              ${hasColab ? `
+                <a
+                  href="${escapeHtml(doc.Colab_URL)}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-amber-500 text-white hover:bg-amber-600 transition"
+                >
+                  <i data-lucide="terminal" class="w-3.5 h-3.5"></i>
+                  <span>បើកក្នុង Google Colab</span>
+                </a>
+              ` : ''}
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      attachPreviewListeners();
+    }
+
+    function renderTable(list) {
+      els.docsContainer.className = 'bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm';
+      els.docsContainer.innerHTML = `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+              <tr>
+                <th class="py-3.5 px-4">ឈ្មោះឯកសារ</th>
+                <th class="py-3.5 px-4">ប្រភេទ Folder</th>
+                <th class="py-3.5 px-4">ទម្រង់</th>
+                <th class="py-3.5 px-4">កាលបរិច្ឆេទ</th>
+                <th class="py-3.5 px-4 text-right">សកម្មភាព</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-sm">
+              ${list.map((doc, idx) => {
+                const badge = getFileBadgeStyle(doc.File_Type);
+                const hasColab = Boolean(doc.Colab_URL && String(doc.Colab_URL).trim());
+                return `
+                  <tr class="hover:bg-slate-50/70 transition">
+                    <td class="py-3 px-4 font-medium text-slate-900 max-w-xs truncate" title="${escapeHtml(doc.Title)}">
+                      ${escapeHtml(doc.Title || '')}
+                    </td>
+                    <td class="py-3 px-4 text-slate-600 text-xs">${escapeHtml(doc.Category || '')}</td>
+                    <td class="py-3 px-4">
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium border ${badge.bg}">
+                        ${escapeHtml(doc.File_Type || 'File')}
+                      </span>
+                    </td>
+                    <td class="py-3 px-4 text-xs text-slate-400 whitespace-nowrap">${escapeHtml(doc.Last_Updated || '')}</td>
+                    <td class="py-3 px-4 text-right whitespace-nowrap">
+                      <div class="inline-flex items-center gap-1.5">
+                        <button type="button" data-idx="${idx}" class="preview-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">មើល</button>
+                        <a href="${escapeHtml(doc.Download_URL || '#')}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-blue-600 text-white hover:bg-blue-700 transition">ទាញយក</a>
+                        ${hasColab ? `<a href="${escapeHtml(doc.Colab_URL)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-amber-500 text-white hover:bg-amber-600 transition">Colab</a>` : ''}
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+      attachPreviewListeners();
+    }
+
+    function attachPreviewListeners() {
+      els.docsContainer.querySelectorAll('.preview-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-idx'));
+          const doc = state.filteredDocs[idx];
+          if (doc) openPreviewModal(doc);
+        });
+      });
+    }
+
+    function openPreviewModal(doc) {
+      els.modalTitle.textContent = doc.Title || 'មើលឯកសារ';
+      els.modalMeta.textContent = `${doc.Category || ''} • ${doc.File_Type || ''} • ${doc.Last_Updated || ''}`;
+      els.previewFrame.src = doc.Preview_URL || 'about:blank';
+      els.modalDownloadLink.href = doc.Download_URL || '#';
+      els.modalExternalLink.href = doc.Preview_URL || '#';
+
+      if (doc.Colab_URL && String(doc.Colab_URL).trim()) {
+        els.modalColabLink.href = doc.Colab_URL;
+        els.modalColabLink.classList.remove('hidden');
+      } else {
+        els.modalColabLink.classList.add('hidden');
+      }
+
+      els.previewModal.classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closePreviewModal() {
+      els.previewModal.classList.add('hidden');
+      els.previewFrame.src = 'about:blank';
+      document.body.classList.remove('overflow-hidden');
+    }
+
+    // Event Listeners
+    els.searchInput.addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      els.clearSearchBtn.classList.toggle('hidden', !state.searchQuery);
+      applyFiltersAndRender();
+    });
+
+    els.clearSearchBtn.addEventListener('click', () => {
+      state.searchQuery = '';
+      els.searchInput.value = '';
+      els.clearSearchBtn.classList.add('hidden');
+      applyFiltersAndRender();
+    });
+
+    els.sortSelect.addEventListener('change', (e) => {
+      state.sortBy = e.target.value;
+      applyFiltersAndRender();
+    });
+
+    els.gridViewBtn.addEventListener('click', () => {
+      state.viewMode = 'grid';
+      els.gridViewBtn.className = 'p-1.5 rounded-lg bg-white text-blue-600 shadow-sm transition';
+      els.listViewBtn.className = 'p-1.5 rounded-lg text-slate-500 hover:text-slate-800 transition';
+      applyFiltersAndRender();
+    });
+
+    els.listViewBtn.addEventListener('click', () => {
+      state.viewMode = 'list';
+      els.listViewBtn.className = 'p-1.5 rounded-lg bg-white text-blue-600 shadow-sm transition';
+      els.gridViewBtn.className = 'p-1.5 rounded-lg text-slate-500 hover:text-slate-800 transition';
+      applyFiltersAndRender();
+    });
+
+    els.refreshBtn.addEventListener('click', fetchDocuments);
+    els.retryBtn.addEventListener('click', fetchDocuments);
+    els.closeModalBtn.addEventListener('click', closePreviewModal);
+    els.previewModal.addEventListener('click', (e) => {
+      if (e.target === els.previewModal) closePreviewModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !els.previewModal.classList.contains('hidden')) {
+        closePreviewModal();
+      }
+    });
+
+    // Init
+    if (window.lucide) lucide.createIcons();
+    fetchDocuments();
+  </script>
+</body>
+</html>
